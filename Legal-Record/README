@@ -1,0 +1,248 @@
+# Evidence Vault - On-Chain Witness Statement Contract
+A decentralized smart contract system built on the Stacks blockchain for recording, managing, and verifying witness statements in a tamper-proof, transparent manner.
+
+## Overview
+Evidence Vault provides a blockchain-based solution for storing witness statements, credentials, and case-related evidence with cryptographic integrity. The contract ensures immutability, transparency, and proper authorization for sensitive legal and investigative documentation.
+
+## Features
+### Core Functionality
+- **Witness Registration**: Register witnesses with verified credentials
+- **Statement Submission**: Submit tamper-proof witness statements with hash verification
+- **Statement Verification**: Authorized verifiers can validate and lock statements
+- **Endorsement System**: Allow other witnesses to endorse existing statements
+- **Case Management**: Organize statements by case with status tracking
+- **Access Control**: Role-based permissions for verifiers and administrators
+
+### Security Features
+
+- Input validation for all user-provided data
+- Statement locking mechanism to prevent tampering
+- Authorization checks for sensitive operations
+- Contract pause functionality for emergency situations
+- Cryptographic hash verification for statement integrity
+
+## Contract Structure
+### Data Maps
+
+1. **witness-statements**: Stores individual witness statements
+2. **witness-credentials**: Manages witness registration and verification status
+3. **case-statements**: Groups statements by case ID
+4. **statement-endorsements**: Records endorsements from other witnesses
+5. **authorized-verifiers**: Maintains list of authorized verifiers
+
+### Error Codes
+| Code | Constant | Description |
+|------|----------|-------------|
+| u100 | err-owner-only | Only contract owner can perform this action |
+| u101 | err-not-found | Requested resource not found |
+| u102 | err-unauthorized | Caller lacks required permissions |
+| u103 | err-already-exists | Resource already exists |
+| u104 | err-invalid-witness | Witness not registered or invalid |
+| u105 | err-statement-locked | Statement is locked and cannot be modified |
+| u106 | err-invalid-status | Invalid status or contract is paused |
+| u107 | err-invalid-input | Input validation failed |
+
+## Usage
+### For Witnesses
+#### 1. Register as a Witness
+
+```clarity
+(contract-call? .evidence-vault register-witness 
+    u"John Doe"  ;; name (string-utf8 100)
+    0x1234...    ;; credential-hash (buff 32)
+)
+```
+#### 2. Submit a Statement
+
+```clarity
+(contract-call? .evidence-vault submit-statement
+    "CASE-2025-001"              ;; case-id (string-ascii 64)
+    u"I witnessed the incident..." ;; statement-text (string-utf8 1000)
+    0xabcd...                     ;; statement-hash (buff 32)
+)
+```
+
+#### 3. Endorse a Statement
+
+```clarity
+(contract-call? .evidence-vault endorse-statement
+    u1                           ;; statement-id
+    u"I can corroborate this"    ;; note (string-utf8 200)
+)
+```
+
+### For Verifiers
+
+#### 1. Verify a Statement
+
+```clarity
+(contract-call? .evidence-vault verify-statement
+    u1  ;; statement-id
+)
+```
+#### 2. Lock a Statement
+
+```clarity
+(contract-call? .evidence-vault lock-statement
+    u1  ;; statement-id
+)
+```
+#### 3. Update Statement Status
+
+```clarity
+(contract-call? .evidence-vault update-statement-status
+    u1              ;; statement-id
+    "reviewed"      ;; new-status
+)
+```
+
+#### 4. Verify a Witness
+
+```clarity
+(contract-call? .evidence-vault verify-witness
+    'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7  ;; witness principal
+)
+```
+
+#### 5. Update Case Status
+
+```clarity
+(contract-call? .evidence-vault update-case-status
+    "CASE-2025-001"  ;; case-id
+    "closed"         ;; new-status
+)
+```
+### For Contract Owner
+#### 1. Authorize a Verifier
+
+```clarity
+(contract-call? .evidence-vault authorize-verifier
+    'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7  ;; verifier principal
+)
+```
+#### 2. Revoke a Verifier
+
+```clarity
+(contract-call? .evidence-vault revoke-verifier
+    'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7  ;; verifier principal
+)
+```
+
+#### 3. Pause Contract
+
+```clarity
+(contract-call? .evidence-vault pause-contract)
+```
+
+#### 4. Resume Contract
+
+```clarity
+(contract-call? .evidence-vault resume-contract)
+```
+
+## Read-Only Functions
+### Query Statement Data
+
+```clarity
+(contract-call? .evidence-vault get-statement u1)
+```
+### Query Witness Credentials
+
+```clarity
+(contract-call? .evidence-vault get-witness-credentials 'SP2J6ZY...)
+```
+
+### Query Case Statements
+
+```clarity
+(contract-call? .evidence-vault get-case-statements "CASE-2025-001")
+```
+
+### Check Verifier Authorization
+
+```clarity
+(contract-call? .evidence-vault is-verifier-authorized 'SP2J6ZY...)
+```
+
+### Get Current Statement Count
+
+```clarity
+(contract-call? .evidence-vault get-current-nonce)
+```
+
+### Check Contract Status
+
+```clarity
+(contract-call? .evidence-vault is-contract-paused)
+```
+
+### Get Witness Statement Count
+
+```clarity
+(contract-call? .evidence-vault get-statement-count-for-witness 'SP2J6ZY...)
+```
+## Data Validation Rules
+### Input Constraints
+- **Name**: 1-100 UTF-8 characters
+- **Case ID**: 1-64 ASCII characters
+- **Statement Text**: 1-1000 UTF-8 characters
+- **Statement Hash**: Exactly 32 bytes
+- **Credential Hash**: Exactly 32 bytes
+- **Endorsement Note**: 0-200 UTF-8 characters
+- **Status**: 1-20 ASCII characters
+- **Statement IDs per Case**: Maximum 50 statements
+
+## Workflow Example
+### Complete Evidence Collection Flow
+1. **Setup Phase**
+   ```clarity
+   ;; Owner authorizes verifiers
+   (contract-call? .evidence-vault authorize-verifier 'SP...)
+   ```
+
+2. **Witness Registration**
+   ```clarity
+   ;; Witness registers with credentials
+   (contract-call? .evidence-vault register-witness u"Jane Smith" 0x...)
+   ```
+
+3. **Statement Submission**
+   ```clarity
+   ;; Witness submits statement for a case
+   (contract-call? .evidence-vault submit-statement "CASE-123" u"Statement text" 0x...)
+   ```
+
+4. **Peer Endorsement**
+   ```clarity
+   ;; Another witness endorses the statement
+   (contract-call? .evidence-vault endorse-statement u1 u"I confirm this")
+   ```
+
+5. **Verification**
+   ```clarity
+   ;; Authorized verifier validates witness
+   (contract-call? .evidence-vault verify-witness 'SP...)
+   
+   ;; Verifier validates and locks statement
+   (contract-call? .evidence-vault verify-statement u1)
+   ```
+
+6. **Case Closure**
+   ```clarity
+   ;; Update case status
+   (contract-call? .evidence-vault update-case-status "CASE-123" "closed")
+   ```
+
+## Security Considerations
+### Best Practices
+1. **Hash Verification**: Always generate SHA-256 hashes of statement content off-chain and store them alongside statements for integrity verification
+2. **Credential Management**: Store credential hashes securely; never store raw credentials on-chain
+3. **Access Control**: Only authorize trusted verifiers with proper credentials
+4. **Statement Locking**: Lock statements after verification to prevent tampering
+5. **Emergency Pause**: Use contract pause functionality only in critical situations
+
+### Known Limitations
+- Once a statement is locked, it cannot be modified (by design)
+- Maximum 50 statements per case (can be increased if needed)
+- Statement text limited to 1000 characters
+- No built-in dispute resolution mechanism
